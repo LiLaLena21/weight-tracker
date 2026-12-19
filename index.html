@@ -1486,6 +1486,7 @@ async function loadAllThenSeedIfEmpty() {
       entries = [{date: today, kg: parseFloat(userProfile.startKg)}];
     }
     render();
+    loadActivity();
   } catch(e) { console.error(e); }
   showLoading(false);
 }
@@ -2784,6 +2785,7 @@ async function loadKcal() {
   kcToday = kcFood[today] !== undefined ? kcFood[today] : null;   // heute läuft noch: nur anzeigen, nicht auswerten
   delete kcFood[today];
   updateKcal();
+  loadActivity();
 }
 // Alle Tage; skip = zählt nicht für die Auswertung (Ausnahmetag oder vermutlich unvollständig)
 function kcAll() {
