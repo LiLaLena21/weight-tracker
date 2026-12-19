@@ -1442,7 +1442,7 @@ function actRngIdx() { const r = parseInt(lsGetC('wt_act_rng'), 10); return r >=
 function setActRng(i) { lsSetC('wt_act_rng', String(i)); drawActivity(); }
 async function loadActivity() {
   if (!sb) return;
-  const { data, error } = await sb.from('health_daily').select('date,steps,exercise_min,treadmill_min,active_kcal').order('date');
+  const { data, error } = await sb.from('health_daily').select('date,steps,exercise_min,treadmill_min,active_kcal,total_kcal').order('date');
   actDays = error ? [] : (data || []);
   drawActivity();
 }
@@ -1464,6 +1464,39 @@ function drawActivity() {
   const lbl = (d) => `${+d.slice(8)}.${+d.slice(5, 7)}.`;
   body.innerHTML = rows.map(([t, k, c, u, g]) => { const b = actBars(days, k, c, u, g); return `<div style="margin-top:.9rem"><div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.3rem"><b style="color:${c}">${t}</b><span style="color:var(--muted)">Ø ${b.avg.toLocaleString('de-DE')} ${u}${g ? ` · Ziel ab ${g} ${u}` : ''}</span></div>${b.svg}</div>`; }).join('')
     + `<div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:.3rem"><span>${lbl(days[0].date)}</span><span>${lbl(days[days.length - 1].date)}</span></div>`;
+    + actInsight();
+}
+// Was Bewegung bei dir bringt: Verbrauch an Trainingstagen und Gewicht in aktiven vs. ruhigen Wochen
+function actInsight() {
+  const tr = (d) => Math.max(d.exercise_min || 0, d.treadmill_min || 0);
+  const box = (h) => `<div class="events-section-title" style="margin-top:1.1rem">Was Bewegung bei dir bringt</div>${h}`;
+  const withBurn = actDays.filter(d => d.total_kcal >= 800 && !kcExc.has(d.date));
+  const on = withBurn.filter(d => tr(d) >= 10), off = withBurn.filter(d => tr(d) < 10);
+  const avg = (a, f) => a.reduce((x, d) => x + f(d), 0) / a.length;
+  let out = '';
+  if (on.length >= 3 && off.length >= 3) {
+    const diff = Math.round((avg(on, d => +d.total_kcal) - avg(off, d => +d.total_kcal)) / 10) * 10;
+    out += `<div class="kc-tip">An Tagen mit mindestens 10 Min Training verbrauchst du im Schnitt <b>${kcFmt(Math.abs(diff))} kcal ${diff >= 0 ? 'mehr' : 'weniger'}</b> als an ruhigen Tagen (${on.length} gegen ${off.length} Tage). ${diff >= 80 ? 'Das ist an so einem Tag ein Stück Extra-Spielraum oder schnelleres Abnehmen.' : 'Der Unterschied ist noch klein, er wird mit mehr Tagen genauer.'}</div>`;
+  }
+  // Wochen (Mo–So) mit mindestens 4 Tagen Aktivitätsdaten, Gewichtsveränderung aus den Wiegungen der Woche
+  const weeks = {};
+  actDays.forEach(d => { const t = new Date(d.date + 'T12:00:00'); const m = new Date(t); m.setDate(t.getDate() - ((t.getDay() + 6) % 7)); const k = m.toISOString().slice(0, 10); (weeks[k] = weeks[k] || []).push(d); });
+  const wk = Object.entries(weeks).map(([k, ds]) => {
+    const end = new Date(k + 'T12:00:00'); end.setDate(end.getDate() + 6); const e = end.toISOString().slice(0, 10);
+    const ws = entries.filter(x => x.date >= k && x.date <= e);
+    return ds.length >= 4 && ws.length >= 2 ? { train: avg(ds, tr), kg: ws[ws.length - 1].kg - ws[0].kg } : null;
+  }).filter(Boolean);
+  const act = wk.filter(w => w.train >= 10), calm = wk.filter(w => w.train < 10);
+  if (act.length >= 2 && calm.length >= 2) {
+    const a = avg(act, w => w.kg), c = avg(calm, w => w.kg), f = v => `${v > 0.05 ? '+' : v < -0.05 ? '−' : '±'}${deNum(Math.abs(v))} kg`;
+    out += `<div class="kc-plan"><div><span>Aktive Wochen (Ø ab 10 Min am Tag, ${act.length})</span><b>${f(a)}</b></div><div><span>Ruhigere Wochen (${calm.length})</span><b>${f(c)}</b></div></div>
+      <div class="ms-edit-hint" style="text-align:left">Gewichtsveränderung pro Woche, je nachdem wie viel du dich bewegt hast. ${a < c - 0.1 ? 'Bewegung bringt bei dir sichtbar etwas.' : 'Bisher kein großer Unterschied, das Essen wirkt bei dir stärker.'}</div>`;
+  }
+  if (!out) {
+    const n = actDays.length;
+    out = `<div class="empty-state">Hier vergleiche ich bald Tage und Wochen mit und ohne Training. Dafür brauche ich mindestens 6 Tage mit Verbrauch aus Samsung Health, davon 3 mit Training (bisher ${n} ${n === 1 ? 'Tag' : 'Tage'} mit Daten).</div>`;
+  }
+  return box(out);
 }
 
 async function loadAllThenSeedIfEmpty() {
