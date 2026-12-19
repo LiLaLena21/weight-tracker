@@ -673,12 +673,6 @@
     <canvas id="chart" height="300"></canvas>
   </div>
 
-  <div class="chart-card" data-win="activity">
-    <div class="card-title">Aktivität</div>
-    <div class="act-rng" id="actRng"></div>
-    <div id="actBody"><p style="color:var(--muted);font-size:.85rem">Lade…</p></div>
-  </div>
-
   <div class="input-card" data-win="tabs">
     <div class="tabs">
       <button class="tab active" onclick="switchTab('weight', this)">⚖️ Messung</button>
@@ -774,6 +768,10 @@
       <div class="ms-chart-head"><span class="events-section-title" style="margin:0">Letzte 6 Wochen</span></div>
       <canvas id="kcChart" height="260"></canvas>
       <div class="kc-leg"><span><i style="background:var(--text);width:14px;height:2px;border-radius:0;vertical-align:middle"></i>Verbrauch</span><span><i style="background:#5ab5a0"></i>gegessen: deutlich drunter</span><span><i style="background:#f0c060"></i>knapp drunter</span><span><i style="background:#e05a5a"></i>drüber</span><span><i style="background:var(--muted);opacity:0.5"></i>heute / zählt nicht</span></div>
+
+      <div class="events-section-title">Aktivität</div>
+      <div class="act-rng" id="actRng"></div>
+      <div id="actBody"><p style="color:var(--muted);font-size:.85rem">Lade…</p></div>
 
       <div class="events-section-title">Was bei dir funktioniert</div>
       <div id="kcInsight"></div>
@@ -1238,7 +1236,7 @@ function setAccent(hex) {
   try { hex ? localStorage.setItem('wt_accent', hex) : localStorage.removeItem('wt_accent'); } catch(e) {}
   applyTheme(); renderLookMenu(); if (entries.length) render();
 }
-const WINDOWS = [ { id: 'hero', name: 'Übersicht' }, { id: 'goals', name: 'Ziele' }, { id: 'chart', name: 'Verlauf' }, { id: 'activity', name: 'Aktivität' }, { id: 'tabs', name: 'Einträge & Tabs' } ];
+const WINDOWS = [ { id: 'hero', name: 'Übersicht' }, { id: 'goals', name: 'Ziele' }, { id: 'chart', name: 'Verlauf' }, { id: 'tabs', name: 'Einträge & Tabs' } ];
 function getLayout() {
   let l = null; try { l = JSON.parse(localStorage.getItem('wt_layout') || 'null'); } catch(e) {}
   const ids = WINDOWS.map(w => w.id);
