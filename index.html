@@ -1460,9 +1460,9 @@ function drawActivity() {
   if (!actDays.length) { body.innerHTML = '<p style="color:var(--muted);font-size:.85rem">Noch keine Daten. Schick Kitty einen Screenshot aus Samsung Health.</p>'; return; }
   const by = Object.fromEntries(actDays.map(d => [d.date, d])), days = [];
   for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; const r = by[k] || {}; days.push({ date: k, steps: r.steps || 0, train: Math.max(r.exercise_min || 0, r.treadmill_min || 0), kcal: Math.round(r.active_kcal || 0) }); }
-  const rows = [['Schritte', 'steps', '#7fb3e6', 'Schritte', 3000], ['Training', 'train', '#5ab5a0', 'Min', 30], ['Aktive Kalorien', 'kcal', '#e05a8a', 'kcal', 150]];
+  const rows = [['Training', 'train', '#5ab5a0', 'Min', 10], ['Schritte', 'steps', '#7fb3e6', 'Schritte', 0], ['Aktive Kalorien', 'kcal', '#e05a8a', 'kcal', 0]];
   const lbl = (d) => `${+d.slice(8)}.${+d.slice(5, 7)}.`;
-  body.innerHTML = rows.map(([t, k, c, u, g]) => { const b = actBars(days, k, c, u, g); return `<div style="margin-top:.9rem"><div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.3rem"><b style="color:${c}">${t}</b><span style="color:var(--muted)">Ø ${b.avg.toLocaleString('de-DE')} ${u} · Ziel ${g.toLocaleString('de-DE')}</span></div>${b.svg}</div>`; }).join('')
+  body.innerHTML = rows.map(([t, k, c, u, g]) => { const b = actBars(days, k, c, u, g); return `<div style="margin-top:.9rem"><div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.3rem"><b style="color:${c}">${t}</b><span style="color:var(--muted)">Ø ${b.avg.toLocaleString('de-DE')} ${u}${g ? ` · Ziel ab ${g} ${u}` : ''}</span></div>${b.svg}</div>`; }).join('')
     + `<div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:.3rem"><span>${lbl(days[0].date)}</span><span>${lbl(days[days.length - 1].date)}</span></div>`;
 }
 
