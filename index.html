@@ -1244,7 +1244,7 @@ function getLayout() {
   const ids = WINDOWS.map(w => w.id);
   if (!Array.isArray(l)) l = [];
   l = l.filter(x => ids.includes(x.id));
-  ids.forEach(id => { if (!l.some(x => x.id === id)) l.push({ id, hidden: false }); });
+  ids.forEach((id, k) => { if (!l.some(x => x.id === id)) { const prev = l.findIndex(x => x.id === ids[k - 1]); l.splice(prev >= 0 ? prev + 1 : l.length, 0, { id, hidden: false }); } });
   return l;
 }
 function saveLayout(l) { try { localStorage.setItem('wt_layout', JSON.stringify(l)); } catch(e) {} applyLayout(); renderLookMenu(); if (entries.length) render(); }
