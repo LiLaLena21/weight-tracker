@@ -56,6 +56,8 @@
   .stat-value { font-family: 'Lora', serif; font-size: 1.4rem; }
   .stat-sub { font-size: 0.72rem; color: var(--muted); margin-top: 0.15rem; }
 
+  .act-rng { display:flex; gap:.4rem; margin:.4rem 0 0; }
+  .act-rng .btn-sm.on { background: var(--actual); color: #fff; }
   .chart-card {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 16px; padding: 1.25rem 1rem 0.75rem; margin-bottom: 1.25rem;
@@ -671,6 +673,12 @@
     <canvas id="chart" height="300"></canvas>
   </div>
 
+  <div class="chart-card" data-win="activity">
+    <div class="card-title">Aktivität</div>
+    <div class="act-rng" id="actRng"></div>
+    <div id="actBody"><p style="color:var(--muted);font-size:.85rem">Lade…</p></div>
+  </div>
+
   <div class="input-card" data-win="tabs">
     <div class="tabs">
       <button class="tab active" onclick="switchTab('weight', this)">⚖️ Messung</button>
@@ -1230,7 +1238,7 @@ function setAccent(hex) {
   try { hex ? localStorage.setItem('wt_accent', hex) : localStorage.removeItem('wt_accent'); } catch(e) {}
   applyTheme(); renderLookMenu(); if (entries.length) render();
 }
-const WINDOWS = [ { id: 'hero', name: 'Übersicht' }, { id: 'goals', name: 'Ziele' }, { id: 'chart', name: 'Verlauf' }, { id: 'tabs', name: 'Einträge & Tabs' } ];
+const WINDOWS = [ { id: 'hero', name: 'Übersicht' }, { id: 'goals', name: 'Ziele' }, { id: 'chart', name: 'Verlauf' }, { id: 'activity', name: 'Aktivität' }, { id: 'tabs', name: 'Einträge & Tabs' } ];
 function getLayout() {
   let l = null; try { l = JSON.parse(localStorage.getItem('wt_layout') || 'null'); } catch(e) {}
   const ids = WINDOWS.map(w => w.id);
@@ -1424,8 +1432,40 @@ async function loadAll() {
     events  = (evRes.data||[]).map(r => ({date:r.date, name:r.name, id:r.id}));
     cycles  = (cRes.data||[]).map(r => ({start:r.start_date, name:r.name, id:r.id}));
     render();
+    loadActivity();
   } catch(e) { console.error(e); }
   showLoading(false);
+}
+
+// ---------- Aktivität: Schritte und Training aus Samsung Health (über Kitty oder die Health-Brücke) ----------
+let actDays = [];
+const ACT_RNG = [[14, '2 Wochen'], [30, '1 Monat'], [90, '3 Monate']];
+function actRngIdx() { const r = parseInt(lsGetC('wt_act_rng'), 10); return r >= 0 && r < ACT_RNG.length ? r : 1; }
+function setActRng(i) { lsSetC('wt_act_rng', String(i)); drawActivity(); }
+async function loadActivity() {
+  if (!sb) return;
+  const { data, error } = await sb.from('health_daily').select('date,steps,exercise_min,treadmill_min,active_kcal').order('date');
+  actDays = error ? [] : (data || []);
+  drawActivity();
+}
+function actBars(days, key, color, unit, goal) {
+  const vals = days.map(d => d[key] || 0), max = Math.max(goal || 0, ...vals, 1), n = days.length, w = 100 / n;
+  const withVal = vals.filter(v => v > 0), avg = withVal.length ? Math.round(withVal.reduce((a, b) => a + b, 0) / withVal.length) : 0;
+  const bars = vals.map((v, i) => `<rect x="${(i * w + w * .15).toFixed(2)}" y="${(100 - v / max * 100).toFixed(2)}" width="${(w * .7).toFixed(2)}" height="${(v / max * 100).toFixed(2)}" rx="${Math.min(1.2, w * .3)}" fill="${color}" opacity="${v ? 1 : .15}"><title>${days[i].date.slice(8)}.${days[i].date.slice(5, 7)}.: ${v.toLocaleString('de-DE')} ${unit}</title></rect>`).join('');
+  const gl = goal ? `<line x1="0" x2="100" y1="${100 - goal / max * 100}" y2="${100 - goal / max * 100}" stroke="${color}" stroke-dasharray="1.5,1.5" stroke-width=".4" opacity=".7"/>` : '';
+  return { svg: `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:90px;display:block">${gl}${bars}</svg>`, avg };
+}
+function drawActivity() {
+  const ri = actRngIdx(), n = ACT_RNG[ri][0];
+  document.getElementById('actRng').innerHTML = ACT_RNG.map(([, l], i) => `<button class="btn-sm${i === ri ? ' on' : ''}" onclick="setActRng(${i})">${l}</button>`).join('');
+  const body = document.getElementById('actBody');
+  if (!actDays.length) { body.innerHTML = '<p style="color:var(--muted);font-size:.85rem">Noch keine Daten. Schick Kitty einen Screenshot aus Samsung Health.</p>'; return; }
+  const by = Object.fromEntries(actDays.map(d => [d.date, d])), days = [];
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; const r = by[k] || {}; days.push({ date: k, steps: r.steps || 0, train: Math.max(r.exercise_min || 0, r.treadmill_min || 0), kcal: Math.round(r.active_kcal || 0) }); }
+  const rows = [['Schritte', 'steps', '#7fb3e6', 'Schritte', 3000], ['Training', 'train', '#5ab5a0', 'Min', 30], ['Aktive Kalorien', 'kcal', '#e05a8a', 'kcal', 150]];
+  const lbl = (d) => `${+d.slice(8)}.${+d.slice(5, 7)}.`;
+  body.innerHTML = rows.map(([t, k, c, u, g]) => { const b = actBars(days, k, c, u, g); return `<div style="margin-top:.9rem"><div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.3rem"><b style="color:${c}">${t}</b><span style="color:var(--muted)">Ø ${b.avg.toLocaleString('de-DE')} ${u} · Ziel ${g.toLocaleString('de-DE')}</span></div>${b.svg}</div>`; }).join('')
+    + `<div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:.3rem"><span>${lbl(days[0].date)}</span><span>${lbl(days[days.length - 1].date)}</span></div>`;
 }
 
 async function loadAllThenSeedIfEmpty() {
